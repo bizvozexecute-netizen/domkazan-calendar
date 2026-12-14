@@ -1,0 +1,70 @@
+# Render placeholders with the reviewed values before nginx -t.
+# TILDA_IP stays pinned to the original hosting IP after the public DNS cutover.
+server {
+  listen 80;
+  listen [::]:80;
+  server_name domkazan116.ru www.domkazan116.ru;
+  location ^~ /.well-known/acme-challenge/ { root /var/www/acme; }
+  location / { return 308 https://domkazan116.ru$request_uri; }
+}
+server {
+  listen 443 ssl;
+  listen [::]:443 ssl;
+  server_name www.domkazan116.ru;
+  ssl_certificate /etc/letsencrypt/live/domkazan-site/fullchain.pem;
+  ssl_certificate_key /etc/letsencrypt/live/domkazan-site/privkey.pem;
+  return 308 https://domkazan116.ru$request_uri;
+}
+server {
+  listen 443 ssl;
+  listen [::]:443 ssl;
+  server_name domkazan116.ru;
+  ssl_certificate /etc/letsencrypt/live/domkazan-site/fullchain.pem;
+  ssl_certificate_key /etc/letsencrypt/live/domkazan-site/privkey.pem;
+  ssl_protocols TLSv1.2 TLSv1.3;
+  client_max_body_size 16k;
+  access_log off;
+  error_log /var/log/nginx/domkazan-site-error.log crit;
+  location = /sitemap.xml { proxy_pass http://127.0.0.1:3000/dom/sitemap-index.xml; }
+  location = /sitemap-tilda.xml {
+    proxy_pass https://${TILDA_IP}/sitemap.xml;
+    proxy_set_header Host domkazan116.ru;
+    proxy_ssl_server_name on;
+    proxy_ssl_name domkazan116.ru;
+    proxy_ssl_verify on;
+    proxy_ssl_trusted_certificate /etc/ssl/certs/ca-certificates.crt;
+  }
+  location = / {
+    if ($arg_house != "") { rewrite ^ /api/public/house-redirect last; }
+    proxy_pass https://${TILDA_IP};
+    proxy_set_header Host domkazan116.ru;
+    proxy_ssl_server_name on;
+    proxy_ssl_name domkazan116.ru;
+    proxy_ssl_verify on;
+    proxy_ssl_trusted_certificate /etc/ssl/certs/ca-certificates.crt;
+  }
+  location ~ ^/(?:dom(?:/|$)|(?:catalog/)?tproduct/|embed/|api/(?:catalog|client-settings|availability|house-calendar|requests|public/house-redirect)$) {
+    proxy_pass http://127.0.0.1:3000;
+    proxy_http_version 1.1;
+    proxy_set_header Host domkazan116.ru;
+    proxy_set_header X-Forwarded-Host domkazan116.ru;
+    proxy_set_header X-Forwarded-Proto https;
+    proxy_set_header X-Forwarded-Port 443;
+    proxy_set_header Forwarded "";
+    proxy_set_header X-Forwarded-For "";
+    proxy_set_header X-Real-IP "";
+    proxy_set_header X-DomKazan-Client-IP $remote_addr;
+    proxy_set_header X-DomKazan-Proxy-Secret ${TRUSTED_PROXY_SECRET};
+    proxy_buffering off;
+    proxy_read_timeout 30s;
+  }
+  location ~ ^/(?:admin(?:/|$)|api/(?:admin|internal)(?:/|$)|test[^/]*(?:/|$)|_next/) { return 404; }
+  location / {
+    proxy_pass https://${TILDA_IP};
+    proxy_set_header Host domkazan116.ru;
+    proxy_ssl_server_name on;
+    proxy_ssl_name domkazan116.ru;
+    proxy_ssl_verify on;
+    proxy_ssl_trusted_certificate /etc/ssl/certs/ca-certificates.crt;
+  }
+}

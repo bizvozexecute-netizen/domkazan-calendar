@@ -264,7 +264,7 @@
       .replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 80).replace(/-$/, '');
   }
 
-  function mountPage({ root, apiOrigin, privacyUrl, consentUrl, pagePath = window.location.pathname, testMode = true, shortHouseLinks = false, embedded=false, catalogData, catalogReturn, uiSettings: configuredUi }) {
+  function mountPage({ root, apiOrigin, privacyUrl, consentUrl, pagePath = window.location.pathname, catalogPagePath = pagePath, selectedHouseUid, serverPage = false, testMode = true, shortHouseLinks = false, embedded=false, catalogData, catalogReturn, uiSettings: configuredUi }) {
     if (!root || !window.DomKazanCalendar) throw new Error('Модуль поиска не загружен.');
     const origin = new URL(apiOrigin);
     if (origin.protocol !== 'https:') throw new Error('Требуется HTTPS API.');
@@ -279,14 +279,23 @@
     let refreshContent=()=>{};
 
     const publicSlugs = new Map();
+    const publicPaths = new Map();
     function houseUrl(uid, values = {}, name = '') {
-      const url = new URL(pagePath, window.location.origin);
+      const publicPath = publicPaths.get(uid);
+      const url = new URL(uid ? publicPath || pagePath : catalogPagePath, window.location.origin);
       if (uid) {
         const slug = publicHouseSlug(name);
-        if (shortHouseLinks && publicSlugs.get(slug) === uid) url.hash = `dom/${slug}`;
-        else url.searchParams.set('house', !testMode && slug ? `${uid}-${slug}` : uid);
+        if (!publicPath) {
+          if (shortHouseLinks && publicSlugs.get(slug) === uid) url.hash = `dom/${slug}`;
+          else url.searchParams.set('house', !testMode && slug ? `${uid}-${slug}` : uid);
+        }
       }
       for (const name of ['checkIn', 'checkOut', 'guests', 'amenities', 'sort']) if (values[name]) url.searchParams.set(name, values[name]);
+      const sourceParams = new URLSearchParams(location.search);
+      for (const name of ['yclid', 'gclid', 'utm_source', 'utm_medium', 'utm_campaign', 'utm_content', 'utm_term']) {
+        const value = sourceParams.get(name);
+        if (value && value.length <= 240) url.searchParams.set(name, value);
+      }
       return url.pathname + url.search + url.hash;
     }
 
@@ -306,11 +315,17 @@
       for (const product of products) {
         const slug = publicHouseSlug(product.name);
         if (slug) publicSlugs.set(slug, publicSlugs.has(slug) ? null : product.productUid);
+        if (/^\/dom\/[a-z0-9]+(?:-[a-z0-9]+)*$/.test(product.pagePath || '')) publicPaths.set(product.productUid, product.pagePath);
       }
       const query = new URLSearchParams(window.location.search);
       const shortSlug = houseHash(location.hash);
-      const selected = byUid.get(shortSlug ? publicSlugs.get(shortSlug) : houseId(query.get('house')));
+      const shortUid = shortSlug && (publicSlugs.get(shortSlug) || products.find(product => product.pagePath === `/dom/${shortSlug}`)?.productUid);
+      const selected = byUid.get(selectedHouseUid || (shortSlug ? shortUid : houseId(query.get('house'))));
       const values = Object.fromEntries(['checkIn', 'checkOut', 'guests', 'amenities', 'sort'].map(name => [name, query.get(name) || '']));
+      if (!serverPage && selected && publicPaths.has(selected.productUid)) {
+        location.replace(houseUrl(selected.productUid, values, selected.name));
+        return;
+      }
       const style = shadow.querySelector('style');
       const shell = el('div', { class: 'shell' });if(embedded)shell.style.paddingTop='12px';
       shadow.replaceChildren(style, shell);
@@ -320,7 +335,7 @@
       const owner=window.DomKazanCalendar.safeContacts?.(ui.contacts)||{};
       if(owner.phone)top.append(link(window.DomKazanCalendar.phoneLabel?.(owner.phone)||owner.phone.slice(4),owner.phone,'top-contact dk-secondary dk-phone'));
       if(!embedded)shell.append(top);
-      if (isHouseUrl(new URL(location.href)) && !selected) {
+      if ((selectedHouseUid || isHouseUrl(new URL(location.href))) && !selected) {
         document.title='Дом не найден — DomKazan';
         shell.append(link('← Все дома', houseUrl(null), 'back'), text('h1', 'Дом не найден'), text('p', 'Возможно, он был удалён из каталога. Выберите другой вариант.', 'subtitle'));
         root.dispatchEvent(new CustomEvent('domkazan:ready',{bubbles:true}));
@@ -482,6 +497,7 @@
         },
         onResults:applyResults,
         onRequestSaved(house,snapshot){
+          root.dispatchEvent(new CustomEvent('domkazan:request-saved',{bubbles:true}));
           if(lastResult)applyResults(lastResult.houses.map(item=>item.id===house.id?house:item),snapshot,false);
         },
         onSearchComplete:()=>root.dispatchEvent(new CustomEvent('domkazan:view-ready',{bubbles:true})),
@@ -567,8 +583,9 @@
         const value=fromHistory||JSON.parse(sessionStorage.getItem('domkazan.catalog.return.v1'));
         if(!value||!Number.isFinite(value.y)||!/^\d{12}$/.test(value.uid))return null;
         const url=new URL(value.url,location.origin);
-        if(url.origin!==location.origin||url.pathname!==pagePath||url.searchParams.has('house')||url.hash)return null;
-        if(!fromHistory){const currentUrl=catalogUrl(location.href);if(currentUrl.pathname+currentUrl.search!==url.pathname+url.search)return null;}
+        const validPath = url.pathname === pagePath || (options.serverPage && ['/', '/dom'].includes(url.pathname));
+        if(url.origin!==location.origin||!validPath||url.searchParams.has('house')||url.hash)return null;
+        if(!fromHistory){const currentUrl=catalogUrl(location.href);if((!options.selectedHouseUid&&currentUrl.pathname!==url.pathname)||currentUrl.search!==url.search)return null;}
         return{...value,url:url.pathname+url.search};
       }catch{return null;}
     }
@@ -577,7 +594,7 @@
       if(!restorePending)return;
       restorePending=false;
       const token=revision;
-      const isCatalog=!isHouseUrl(new URL(location.href));
+      const isCatalog=!options.selectedHouseUid&&!isHouseUrl(new URL(location.href));
       let saved;
       if(isCatalog){const value=readReturn();if(value?.url===location.pathname+location.search)saved=value;}
       let focus;
@@ -607,6 +624,18 @@
       const anchor=event.composedPath?.().find(node=>node?.tagName==='A'&&node.hasAttribute('href'))||event.target?.closest?.('a[href]');
       if(!anchor||anchor.hasAttribute('download')||(anchor.target&&anchor.target!=='_self'))return;
       let target;try{target=new URL(anchor.href,location.href);}catch{return;}
+      if (target.origin === location.origin && /^\/dom\/[a-z0-9]+(?:-[a-z0-9]+)*$/.test(target.pathname)) {
+        const uid = anchor.closest('[data-domkazan-house]')?.dataset.domkazanHouse?.slice('tilda-'.length);
+        if (uid && !options.selectedHouseUid && !isHouseUrl(new URL(location.href))) {
+          const back = catalogUrl(location.href);
+          back.hash = '';
+          const value = { url: back.pathname + target.search, y: scrollY, uid };
+          try { sessionStorage.setItem('domkazan.catalog.return.v1', JSON.stringify(value)); } catch {}
+          try { history.replaceState({ ...history.state, domkazanCatalogReturn: value }, '', value.url); } catch {}
+        }
+        return;
+      }
+      if (options.serverPage) return;
       if(target.origin!==location.origin||target.pathname!==pagePath||(target.hash&&!houseHash(target.hash)))return;
       // Keep a real href as the fallback. Cancel it only once the replacement
       // navigation has started successfully; History API failures use the href.

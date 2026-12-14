@@ -29,6 +29,23 @@ class ServerNginxTests(unittest.TestCase):
             self.assertFalse(self.allows(config, path))
         self.assertNotIn('location ^~ /embed/', config)
 
+    def test_house_pages_are_an_explicit_catalog_release(self):
+        config = self.config(PUBLIC_CATALOG_ENABLED='true', HOUSE_PAGES_ENABLED='true')
+        self.assertTrue(self.allows(config, '/dom/kazanka-bolshoy'))
+        self.assertFalse(self.allows(config, '/domain/private'))
+        self.assertFalse(self.allows(self.config(HOUSE_PAGES_ENABLED='true'), '/dom/kazanka-bolshoy'))
+
+    def test_site_proxy_pins_tilda_and_keeps_admin_private(self):
+        config = module.render_site((root/'ops/server/nginx-site.conf.template').read_text(), self.env, '192.0.2.2')
+        self.assertIn('proxy_pass https://192.0.2.2;', config)
+        self.assertIn('proxy_ssl_verify on;', config)
+        self.assertIn('server_name domkazan116.ru;', config)
+        self.assertIn('api/(?:admin|internal)', config)
+        self.assertIn('proxy_set_header X-Forwarded-For "";', config)
+        self.assertNotIn('${', config)
+        with self.assertRaises(AssertionError):
+            module.render_site((root/'ops/server/nginx-site.conf.template').read_text(), self.env, '192.0.2.1')
+
     def test_catalog_release_does_not_open_form_or_internal_routes(self):
         config = self.config(PUBLIC_CATALOG_ENABLED='true')
         for path in ['/api/catalog', '/api/client-settings', '/api/availability', '/api/house-calendar']:
