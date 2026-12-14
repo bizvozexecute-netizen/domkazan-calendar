@@ -1,4 +1,4 @@
-import {writeFile} from 'node:fs/promises';
+import {readFile,writeFile} from 'node:fs/promises';
 import {resolve} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {Script} from 'node:vm';
@@ -6,7 +6,7 @@ import {renderTildaTestSnippet} from './render-tilda-test-snippet.mjs';
 
 // These IDs were read in the working page editor. Replace the old HomeReserve
 // T123, rather than adding a second booking system beside it.
-export async function renderTildaProductionSnippet(policyUrl) {
+export async function renderTildaProductionSnippet(policyUrl, { housePages = false } = {}) {
   const origin='https://83.141.94.35';
   const policy=new URL(policyUrl);
   if(policy.origin!==origin||!['/privacy','/privacy-2026-10-26.html'].includes(policy.pathname)||policy.search||policy.hash||policy.username||policy.password)
@@ -28,10 +28,23 @@ export async function renderTildaProductionSnippet(policyUrl) {
     if(!snippet.includes(from))throw new Error('Bootstrap contract changed: review production mapping');
     snippet=snippet.replaceAll(from,to);
   }
+  // The consent manager is a separate Tilda record. Keep it reachable while
+  // replacing the old catalog, in both catalog and individual house views.
+  snippet = snippet.replace('.r:not(#rec1184803096):not(#rec1088252761):not(#rec1096886496)',
+    '.r:not(#rec1184803096):not(#rec1088252761):not(#rec1096886496):not(#rec1186173536)');
+  if (housePages) {
+    const catalog = JSON.parse(await readFile(new URL('../data/tilda-catalog-details.json', import.meta.url), 'utf8'));
+    const slugs = JSON.parse(await readFile(new URL('../data/house-page-slugs.json', import.meta.url), 'utf8'));
+    const escape = value => String(value).replace(/[&<>"']/g, char => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[char]);
+    const links = catalog.products.map(product => `<li><a href="/dom/${escape(slugs[product.productUid] || `dom-${product.productUid}`)}">${escape(product.name)}</a></li>`).join('');
+    snippet = snippet.replace('<p id="domkazan-test-status"', `<details id="domkazan-house-links" style="max-width:1184px;margin:16px auto;padding:0 18px;font:14px/1.7 Arial,sans-serif"><summary>Все дома</summary><ul>${links}</ul></details>\n<p id="domkazan-test-status"`);
+  }
   // A newly published page must not reuse the pre-fix Safari navigation module.
   const scriptUrl="script.src = `${apiOrigin}/embed/${file}${attempt?'?retry=1':''}`";
   if(!snippet.includes(scriptUrl))throw new Error('Review versioned production asset loading');
-  snippet=snippet.replace(scriptUrl,"script.src = `${apiOrigin}/embed/${file}?v=house-links-20261112${attempt?'&retry=1':''}`");
+  snippet=snippet.replace(scriptUrl,housePages
+    ? "script.src = `${apiOrigin}/embed/${file}?v=seo-pages-20261214${attempt?'&retry=1':''}`"
+    : "script.src = `${apiOrigin}/embed/${file}?v=house-links-20261112${attempt?'&retry=1':''}`");
   const failureMarker='mounted?.destroy();\n    status.hidden = false;';
   if(!snippet.includes(failureMarker))throw new Error('Review the production fallback contract');
   snippet=snippet.replace(failureMarker,`mounted?.destroy();
@@ -56,7 +69,8 @@ export async function renderTildaProductionSnippet(policyUrl) {
 }
 
 if(process.argv[1]&&resolve(process.argv[1])===fileURLToPath(import.meta.url)){
-  const snippet=await renderTildaProductionSnippet(process.argv[2]);
-  await writeFile(new URL('../integration/tilda-70446131-t123.html',import.meta.url),snippet,'utf8');
+  const housePages = process.argv.includes('--seo');
+  const snippet=await renderTildaProductionSnippet(process.argv[2], {housePages});
+  await writeFile(new URL(housePages ? '../integration/tilda-70446131-seo-t123.html' : '../integration/tilda-70446131-t123.html',import.meta.url),snippet,'utf8');
   console.log('Prepared the working-page snippet. No Tilda page was changed or published.');
 }

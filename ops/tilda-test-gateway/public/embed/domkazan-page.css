@@ -1,0 +1,19 @@
+:root{color-scheme:light;color:#172b42;background:#f5f7fa;font:15px/1.6 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+*{box-sizing:border-box}body{margin:0}a{color:inherit;text-decoration:none}a:focus-visible{outline:3px solid #176bdf;outline-offset:3px}a:hover{color:#1054b7}
+.site-header{max-width:1248px;margin:auto;padding:20px 32px;display:flex;align-items:center;justify-content:space-between;gap:20px;border-bottom:1px solid #e0e7ef}
+.brand{font-size:23px;font-weight:850;letter-spacing:-1px}.brand span{color:#176bdf}.site-header nav{display:flex;gap:20px;font-size:14px}.site-header nav a{padding:10px 0}
+main{max-width:1248px;margin:auto;padding:28px 32px 48px}h1{font-size:clamp(28px,4vw,40px);line-height:1.15;letter-spacing:-1px;margin:12px 0 16px}h2{font-size:24px;line-height:1.25;margin:0 0 16px}
+.facts,.back{color:#586b80}.back{display:inline-flex;min-height:44px;align-items:center;font-size:13px}
+.photos{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:24px 0;overflow:hidden;border-radius:16px}
+.photos img{display:block;width:100%;height:100%;aspect-ratio:3/2;object-fit:cover}.photos img:first-child{grid-column:span 2;grid-row:span 2}
+.button{display:inline-flex;align-items:center;min-height:44px;padding:10px 18px;background:#176bdf;color:#fff;border-radius:9px;font-weight:650}.button:hover{background:#1054b7;color:#fff}
+.info-layout{display:grid;grid-template-columns:minmax(0,1fr) 390px;gap:26px;margin-top:24px;align-items:start}.house-copy,.booking,.house-card{background:white;border:1px solid #e0e7ef;border-radius:18px;padding:28px}.description{white-space:pre-line;line-height:1.85;color:#42576e}
+.house-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:24px;margin-top:28px}.house-card{padding:0 0 22px;overflow:hidden}.house-card img{display:block;width:100%;height:auto;aspect-ratio:16/10;object-fit:cover}.house-card h2,.house-card p,.detail-link{margin:18px 22px 0}.detail-link{display:inline-block;color:#1054b7;min-height:44px}
+.other-houses{margin-top:32px}.other-houses ul{columns:3;padding:0;list-style:none}.other-houses a{display:inline-block;padding:6px 0;color:#1054b7}
+footer{display:flex;justify-content:center;flex-wrap:wrap;gap:20px;padding:24px;font-size:12px;color:#586b80}
+.test-notice{margin:12px auto;max-width:1184px;color:#586b80}
+[hidden]{display:none!important}
+.analytics-consent{position:fixed;bottom:calc(16px + env(safe-area-inset-bottom));right:16px;z-index:10000;max-width:min(440px,calc(100vw - 32px));padding:20px;background:#fff;border:1px solid #cbd8e8;border-radius:14px;box-shadow:0 6px 28px #172b4226}
+.analytics-consent p{margin:0 0 12px}.analytics-consent button,.analytics-settings{font:inherit;cursor:pointer;min-height:44px;border:1px solid #cbd8e8;border-radius:8px;padding:8px 12px;background:#fff;color:#172b42}
+.analytics-consent button{margin:4px 8px 4px 0}.analytics-consent button:first-of-type{background:#176bdf;border-color:#176bdf;color:#fff}.analytics-consent button:focus-visible,.analytics-settings:focus-visible{outline:3px solid #176bdf;outline-offset:3px}
+@media(max-width:760px){.site-header{padding:14px 18px;flex-wrap:wrap}.site-header nav{gap:16px}main{padding:20px 18px 32px}.info-layout,.house-grid{grid-template-columns:1fr}.photos{grid-template-columns:repeat(2,minmax(0,1fr))}.photos img:first-child{grid-row:auto}.house-copy,.booking{padding:22px}.other-houses ul{columns:2}}
