@@ -42,6 +42,8 @@ class ServerNginxTests(unittest.TestCase):
         self.assertIn('server_name domkazan116.ru;', config)
         self.assertIn('api/(?:admin|internal)', config)
         self.assertIn('proxy_set_header X-Forwarded-For "";', config)
+        self.assertIn("sub_filter 'Disallow: /catalog/tproduct/'", config)
+        self.assertIn('location = /sitemap-store.xml { return 301 /dom/sitemap.xml; }', config)
         self.assertNotIn('${', config)
         with self.assertRaises(AssertionError):
             module.render_site((root/'ops/server/nginx-site.conf.template').read_text(), self.env, '192.0.2.1')

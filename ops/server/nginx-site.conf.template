@@ -26,6 +26,24 @@ server {
   access_log off;
   error_log /var/log/nginx/domkazan-site-error.log crit;
   location = /sitemap.xml { proxy_pass http://127.0.0.1:3000/dom/sitemap-index.xml; }
+  location = /sitemap-store.xml { return 301 /dom/sitemap.xml; }
+  location = /robots.txt {
+    proxy_pass https://${TILDA_IP}/robots.txt;
+    proxy_set_header Host domkazan116.ru;
+    proxy_set_header Accept-Encoding "";
+    proxy_set_header If-None-Match "";
+    proxy_set_header If-Modified-Since "";
+    proxy_ssl_server_name on;
+    proxy_ssl_name domkazan116.ru;
+    proxy_ssl_verify on;
+    proxy_ssl_trusted_certificate /etc/ssl/certs/ca-certificates.crt;
+    sub_filter_types text/plain;
+    sub_filter_once off;
+    sub_filter 'Disallow: /catalog/tproduct/' '# Legacy products redirect to canonical house pages';
+    sub_filter 'Sitemap: https://domkazan116.ru/sitemap-store.xml' 'Sitemap: https://domkazan116.ru/dom/sitemap.xml';
+    proxy_hide_header ETag;
+    add_header Cache-Control "no-cache" always;
+  }
   location = /sitemap-tilda.xml {
     proxy_pass https://${TILDA_IP}/sitemap.xml;
     proxy_set_header Host domkazan116.ru;
