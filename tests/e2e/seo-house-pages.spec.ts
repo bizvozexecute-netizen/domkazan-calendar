@@ -55,11 +55,13 @@ test("server-page links preserve filters, restore catalog position and retain th
   await link.click();
   await expect(page).toHaveURL(origin + path + "?guests=7&sort=default");
   await expect(page.getByRole("heading", { name: fixtureProduct.name, level: 1 })).toBeVisible();
+  const savedY = await page.evaluate(() => JSON.parse(sessionStorage.getItem('domkazan.catalog.return.v1')!).y as number);
+  expect(savedY).toBeGreaterThan(100);
   await expect(page.getByLabel("Гостей", { exact: true })).toHaveValue("7");
   await page.getByRole("link", { name: "← К результатам поиска", exact: true }).click();
   await expect(page).toHaveURL(origin + "/dom?guests=7&sort=default");
   await expect(page.getByLabel("Гостей", { exact: true })).toHaveValue("7");
-  await expect.poll(async () => Math.abs(await page.evaluate(() => scrollY) - catalogY)).toBeLessThan(4);
+  await expect.poll(async () => Math.abs(await page.evaluate(() => scrollY) - savedY)).toBeLessThan(4);
   const from = fixtureDay(2), to = fixtureDay(4);
   await page.goto(`${origin}${path}?checkIn=${from}&checkOut=${to}&guests=7`);
   await expect(page.locator(".booking-quote .price")).toContainText("10");

@@ -34,7 +34,8 @@ export function housePagePath(product: Pick<CatalogProduct, "productUid">) {
 }
 
 export async function readHouseCatalog() {
-  const data: { products: CatalogProduct[] } = await loadCatalog();
+  // Retry one failed public read, while preserving 503 for a persistent outage.
+  const data: { products: CatalogProduct[] } = await loadCatalog().catch(() => loadCatalog());
   return data.products.map(product => ({ ...product, pagePath: housePagePath(product) }));
 }
 
